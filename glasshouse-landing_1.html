@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glasshouse — AI meeting notes that ask first</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#F6F7F2;
+    --bg-alt:#EEF1E7;
+    --panel:#FFFFFF;
+    --ink:#17231F;
+    --ink-soft:#4B564E;
+    --ink-faint:#84907F;
+    --moss:#3F6353;
+    --moss-deep:#26392F;
+    --amber:#E7A33D;
+    --amber-deep:#C7842A;
+    --line:#DBE1D1;
+    --radius:14px;
+    --maxw:1180px;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:16px;
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{
+    font-family:'Fraunces',serif;
+    font-weight:500;
+    letter-spacing:-0.01em;
+    margin:0;
+    color:var(--ink);
+  }
+  p{margin:0;}
+  a{color:inherit;}
+  .wrap{max-width:var(--maxw); margin:0 auto; padding:0 32px;}
+  .mono{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    letter-spacing:0.02em;
+  }
+  .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--moss);
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:"";
+    width:6px;height:6px;
+    border-radius:50%;
+    background:var(--amber);
+    display:inline-block;
+  }
+  button, .btn{
+    font-family:'Inter',sans-serif;
+    font-weight:600;
+    font-size:14.5px;
+    border:none;
+    cursor:pointer;
+    border-radius:999px;
+    padding:13px 24px;
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    transition:transform .18s ease, box-shadow .18s ease, background .18s ease;
+  }
+  .btn-primary{
+    background:var(--ink);
+    color:var(--bg);
+  }
+  .btn-primary:hover{background:var(--moss-deep); transform:translateY(-1px);}
+  .btn-ghost{
+    background:transparent;
+    color:var(--ink);
+    border:1px solid var(--line);
+  }
+  .btn-ghost:hover{border-color:var(--ink); transform:translateY(-1px);}
+  .btn-amber{
+    background:var(--amber);
+    color:var(--moss-deep);
+  }
+  .btn-amber:hover{background:var(--amber-deep); color:#fff; transform:translateY(-1px);}
+
+  /* ---------- NAV ---------- */
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(246,247,242,0.86);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  nav.wrap{
+    display:flex; align-items:center; justify-content:space-between;
+    height:74px;
+  }
+  .logo{
+    display:flex; align-items:center; gap:9px;
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:20px;
+  }
+  .logo-mark{
+    width:22px; height:22px;
+    border:1.6px solid var(--ink);
+    border-radius:5px;
+    position:relative;
+    flex-shrink:0;
+  }
+  .logo-mark::after{
+    content:"";
+    position:absolute; inset:4px;
+    border:1.6px solid var(--amber);
+    border-radius:2px;
+  }
+  .nav-links{
+    display:flex; gap:34px;
+    font-size:14.5px;
+    font-weight:500;
+    color:var(--ink-soft);
+  }
+  .nav-links a{text-decoration:none;}
+  .nav-links a:hover{color:var(--ink);}
+  .nav-cta{display:flex; align-items:center; gap:14px;}
+  .nav-cta .sign-in{font-size:14.5px; font-weight:500; color:var(--ink-soft); text-decoration:none;}
+  @media (max-width:860px){ .nav-links{display:none;} }
+
+  /* ---------- TICKER (signature element) ---------- */
+  .ticker-band{
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    background:var(--panel);
+    overflow:hidden;
+    white-space:nowrap;
+    padding:11px 0;
+  }
+  .ticker-track{
+    display:inline-block;
+    padding-left:100%;
+    animation:scroll-left 38s linear infinite;
+  }
+  .ticker-track span{
+    margin-right:48px;
+    color:var(--ink-faint);
+  }
+  .ticker-track span b{color:var(--moss); font-weight:500;}
+  @keyframes scroll-left{
+    0%{transform:translateX(0);}
+    100%{transform:translateX(-100%);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .ticker-track{animation:none; padding-left:24px;}
+  }
+
+  /* ---------- HERO ---------- */
+  .hero{
+    padding:88px 0 100px;
+  }
+  .hero-grid{
+    display:grid;
+    grid-template-columns:1.05fr 0.95fr;
+    gap:64px;
+    align-items:center;
+  }
+  .hero h1{
+    font-size:clamp(38px, 5vw, 60px);
+    line-height:1.05;
+    margin-top:20px;
+    max-width:11.5ch;
+  }
+  .hero h1 em{
+    font-style:italic;
+    color:var(--moss);
+  }
+  .hero p.lead{
+    margin-top:24px;
+    font-size:18px;
+    color:var(--ink-soft);
+    max-width:46ch;
+    line-height:1.6;
+  }
+  .hero-actions{
+    margin-top:34px;
+    display:flex;
+    gap:14px;
+    align-items:center;
+    flex-wrap:wrap;
+  }
+  .hero-note{
+    margin-top:16px;
+    font-size:13px;
+    color:var(--ink-faint);
+  }
+
+  /* Consent prompt mockup */
+  .mock{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:22px;
+    box-shadow:0 30px 60px -30px rgba(23,35,31,0.25);
+  }
+  .mock-top{
+    display:flex; align-items:center; justify-content:space-between;
+    margin-bottom:16px;
+  }
+  .mock-top .dots{display:flex; gap:6px;}
+  .mock-top .dots span{width:9px;height:9px;border-radius:50%;background:var(--line);}
+  .mock-title{font-size:13px; color:var(--ink-faint); font-family:'IBM Plex Mono',monospace;}
+  .mock-body{
+    background:var(--bg-alt);
+    border-radius:14px;
+    padding:24px;
+  }
+  .mock-avatars{display:flex; margin-bottom:14px;}
+  .mock-avatars .av{
+    width:34px; height:34px; border-radius:50%;
+    border:2px solid var(--bg-alt);
+    margin-left:-10px;
+    background:linear-gradient(135deg,var(--moss),var(--amber));
+  }
+  .mock-avatars .av:first-child{margin-left:0;}
+  .mock-body h4{
+    font-family:'Fraunces',serif; font-weight:500; font-size:19px; margin:0 0 6px;
+  }
+  .mock-body p{font-size:14px; color:var(--ink-soft); line-height:1.55;}
+  .mock-choices{display:flex; gap:10px; margin-top:18px;}
+  .mock-choices button{padding:10px 18px; font-size:13.5px;}
+  .mock-log{
+    margin-top:18px;
+    padding-top:16px;
+    border-top:1px dashed var(--line);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-faint);
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+  }
+  .mock-log span b{color:var(--moss); font-weight:500;}
+
+  /* ---------- SECTIONS shared ---------- */
+  section{padding:96px 0;}
+  .section-head{
+    max-width:640px;
+    margin-bottom:56px;
+  }
+  .section-head h2{
+    font-size:clamp(28px,3.4vw,40px);
+    margin-top:16px;
+    line-height:1.15;
+  }
+  .section-head p{
+    margin-top:16px;
+    color:var(--ink-soft);
+    font-size:16.5px;
+    line-height:1.6;
+  }
+  .alt{background:var(--bg-alt);}
+
+  /* ---------- FEATURES ---------- */
+  .feat-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  .feat-card{
+    background:var(--panel);
+    padding:32px 28px;
+    display:flex;
+    flex-direction:column;
+    gap:14px;
+  }
+  .feat-num{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-faint);
+  }
+  .feat-card h3{font-size:19px; font-weight:500;}
+  .feat-card p{font-size:14.5px; color:var(--ink-soft); line-height:1.55;}
+  @media (max-width:860px){ .feat-grid{grid-template-columns:1fr;} }
+
+  /* ---------- HOW IT WORKS ---------- */
+  .steps{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:36px;
+  }
+  .step{position:relative; padding-top:26px;}
+  .step .mono.tag{
+    position:absolute; top:0; left:0;
+    color:var(--moss);
+  }
+  .step h3{font-size:20px; margin-top:20px; font-weight:500;}
+  .step p{margin-top:10px; color:var(--ink-soft); font-size:15px; line-height:1.6;}
+  @media (max-width:860px){ .steps{grid-template-columns:1fr;} }
+
+  /* ---------- COMPARISON ---------- */
+  .compare{
+    display:grid;
+    grid-template-columns:1.2fr 1fr 1fr;
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+    background:var(--panel);
+  }
+  .compare > div{padding:18px 22px; font-size:14.5px; border-bottom:1px solid var(--line);}
+  .compare .head{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    color:var(--ink-faint);
+    background:var(--bg-alt);
+    font-weight:500;
+  }
+  .compare .row-label{color:var(--ink-soft);}
+  .compare .glasshouse-col{background:#F2F6EF; font-weight:500;}
+  .compare .no{color:#B4655C;}
+  .compare .yes{color:var(--moss); font-weight:500;}
+  .compare > div:nth-last-child(-n+3){border-bottom:none;}
+  @media (max-width:700px){
+    .compare{grid-template-columns:1fr; }
+    .compare > div{border-bottom:1px solid var(--line);}
+  }
+
+  /* ---------- TESTIMONIALS ---------- */
+  .quotes{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:24px;
+  }
+  .quote-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:28px;
+    display:flex;
+    flex-direction:column;
+    gap:18px;
+  }
+  .quote-card p{font-size:15.5px; line-height:1.6; font-family:'Fraunces',serif; font-weight:400; font-style:italic;}
+  .quote-who{display:flex; align-items:center; gap:10px; margin-top:auto;}
+  .quote-who .av{width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,var(--amber),var(--moss)); flex-shrink:0;}
+  .quote-who div span{display:block;}
+  .quote-who .name{font-size:13.5px; font-weight:600;}
+  .quote-who .role{font-size:12.5px; color:var(--ink-faint);}
+  @media (max-width:860px){ .quotes{grid-template-columns:1fr;} }
+
+  /* ---------- PRICING ---------- */
+  .price-note{font-size:13px; color:var(--ink-faint); margin-top:-32px; margin-bottom:40px;}
+  .price-grid{
+    display:grid;
+    grid-template-columns:repeat(3,1fr);
+    gap:22px;
+  }
+  .price-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:30px 26px;
+    display:flex;
+    flex-direction:column;
+  }
+  .price-card.featured{
+    background:var(--moss-deep);
+    color:var(--bg);
+    border-color:var(--moss-deep);
+  }
+  .price-card.featured .ink-soft-txt{color:#C8D3C7;}
+  .price-plan{font-size:13px; font-family:'IBM Plex Mono',monospace; text-transform:uppercase; letter-spacing:0.06em;}
+  .price-amt{font-family:'Fraunces',serif; font-size:40px; margin-top:14px; font-weight:500;}
+  .price-amt span{font-size:15px; font-family:'Inter',sans-serif; font-weight:400; opacity:0.7;}
+  .price-desc{font-size:14px; margin-top:8px; color:var(--ink-soft);}
+  .price-list{list-style:none; padding:0; margin:26px 0 30px; display:flex; flex-direction:column; gap:11px;}
+  .price-list li{font-size:14px; padding-left:20px; position:relative; color:var(--ink-soft);}
+  .price-card.featured .price-list li{color:#DCE4DA;}
+  .price-list li::before{content:"—"; position:absolute; left:0; color:var(--moss);}
+  .price-card.featured .price-list li::before{color:var(--amber);}
+  .price-card .btn{margin-top:auto; justify-content:center; width:100%;}
+
+  /* ---------- CONTACT / SIGNUP ---------- */
+  .contact-panel{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:20px;
+    padding:48px;
+    display:grid;
+    grid-template-columns:0.9fr 1.1fr;
+    gap:48px;
+  }
+  .contact-copy h2{font-size:30px;}
+  .contact-copy p{margin-top:14px; color:var(--ink-soft); font-size:15.5px; line-height:1.6;}
+  .contact-copy .mono-list{margin-top:26px; display:flex; flex-direction:column; gap:10px;}
+  .contact-copy .mono-list span{color:var(--ink-faint);}
+  .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .form-grid .full{grid-column:1/-1;}
+  label{font-size:12.5px; font-weight:600; text-transform:uppercase; letter-spacing:0.04em; color:var(--ink-soft); display:block; margin-bottom:7px;}
+  input, select, textarea{
+    width:100%;
+    padding:12px 14px;
+    border:1px solid var(--line);
+    border-radius:9px;
+    font-family:'Inter',sans-serif;
+    font-size:14.5px;
+    background:var(--bg);
+    color:var(--ink);
+  }
+  input:focus, select:focus, textarea:focus{
+    outline:2px solid var(--moss);
+    outline-offset:1px;
+    border-color:var(--moss);
+  }
+  textarea{resize:vertical; min-height:90px;}
+  .form-submit{margin-top:6px; width:100%; justify-content:center;}
+  .form-status{margin-top:14px; font-size:13.5px; color:var(--moss); display:none;}
+  @media (max-width:860px){
+    .contact-panel{grid-template-columns:1fr; padding:30px;}
+    .form-grid{grid-template-columns:1fr;}
+  }
+
+  /* ---------- FOOTER ---------- */
+  footer{
+    background:var(--moss-deep);
+    color:#DDE5DA;
+    padding:60px 0 32px;
+  }
+  .foot-top{
+    display:flex; justify-content:space-between; align-items:flex-start;
+    flex-wrap:wrap; gap:40px;
+    padding-bottom:40px;
+    border-bottom:1px solid rgba(255,255,255,0.12);
+  }
+  footer .logo{color:#F6F7F2;}
+  footer .logo-mark{border-color:#F6F7F2;}
+  .foot-cols{display:flex; gap:64px;}
+  .foot-col h4{font-size:12.5px; text-transform:uppercase; letter-spacing:0.06em; color:#95A599; margin-bottom:14px; font-weight:600;}
+  .foot-col a{display:block; font-size:14px; color:#DDE5DA; text-decoration:none; margin-bottom:10px; opacity:0.9;}
+  .foot-col a:hover{opacity:1; text-decoration:underline;}
+  .foot-bottom{
+    display:flex; justify-content:space-between; align-items:center;
+    padding-top:26px; font-size:13px; color:#95A599;
+    flex-wrap:wrap; gap:12px;
+  }
+
+  /* fade-in on scroll */
+  .reveal{opacity:0; transform:translateY(16px); transition:opacity .6s ease, transform .6s ease;}
+  .reveal.in{opacity:1; transform:none;}
+  @media (prefers-reduced-motion: reduce){
+    .reveal{opacity:1; transform:none; transition:none;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <nav class="wrap">
+    <div class="logo"><span class="logo-mark"></span>Glasshouse</div>
+    <div class="nav-links">
+      <a href="#features">Features</a>
+      <a href="#how">How it works</a>
+      <a href="#compare">Why Glasshouse</a>
+      <a href="#pricing">Pricing</a>
+    </div>
+    <div class="nav-cta">
+      <a class="sign-in" href="#contact">Sign in</a>
+      <a class="btn btn-primary" href="#contact">Start free</a>
+    </div>
+  </nav>
+</header>
+
+<div class="ticker-band mono">
+  <div class="ticker-track">
+    <span>09:41 — <b>Asked to join</b> "Renewal call — Acme" — declined by host, stayed out</span>
+    <span>09:52 — <b>Summary sent</b> to 3 of 3 attendees, no external forwarding</span>
+    <span>10:14 — <b>Data erased</b> on request — "Board sync — Q3" removed from all connected tools</span>
+    <span>10:30 — <b>Asked to join</b> "1:1 — Priya / Dev" — accepted, recording started</span>
+    <span>10:47 — <b>Transcript ready</b> — searchable in 40 seconds</span>
+    <span>09:41 — <b>Asked to join</b> "Renewal call — Acme" — declined by host, stayed out</span>
+    <span>09:52 — <b>Summary sent</b> to 3 of 3 attendees, no external forwarding</span>
+    <span>10:14 — <b>Data erased</b> on request — "Board sync — Q3" removed from all connected tools</span>
+    <span>10:30 — <b>Asked to join</b> "1:1 — Priya / Dev" — accepted, recording started</span>
+    <span>10:47 — <b>Transcript ready</b> — searchable in 40 seconds</span>
+  </div>
+</div>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="eyebrow">AI Meeting &amp; Inbox Assistant</div>
+      <h1>Meeting AI that <em>asks</em> before it listens.</h1>
+      <p class="lead">Glasshouse turns your meetings, email, and Slack into searchable summaries, transcripts, and action items — but it only ever joins a call when everyone in it says yes.</p>
+      <div class="hero-actions">
+        <a class="btn btn-amber" href="#contact">Start free — no card needed</a>
+        <a class="btn btn-ghost" href="#how">See how consent works</a>
+      </div>
+      <p class="hero-note">Free for 5 meetings a month. No auto-join, ever.</p>
+    </div>
+
+    <div class="mock reveal">
+      <div class="mock-top">
+        <div class="mock-title">glasshouse · live</div>
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div>
+      <div class="mock-body">
+        <div class="mock-avatars"><div class="av"></div><div class="av"></div><div class="av"></div></div>
+        <h4>Glasshouse would like to join</h4>
+        <p>"Product sync — Loopback roadmap." Everyone on this call will see this request before recording starts.</p>
+        <div class="mock-choices">
+          <button class="btn btn-primary" style="padding:10px 20px;">Allow</button>
+          <button class="btn btn-ghost" style="padding:10px 20px;">Not this time</button>
+        </div>
+        <div class="mock-log">
+          <span>→ <b>3/3</b> attendees notified</span>
+          <span>→ Recording starts only after consent</span>
+          <span>→ Summary goes only to this room</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features" class="alt">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Features</div>
+      <h2>Everything a meeting bot does. Nothing it hides.</h2>
+      <p>Glasshouse covers the same ground as any AI meeting assistant — summaries, transcripts, playback, search — built around one rule: nothing happens without the room knowing.</p>
+    </div>
+    <div class="feat-grid reveal">
+      <div class="feat-card">
+        <span class="feat-num mono">01</span>
+        <h3>Ask-first joining</h3>
+        <p>Glasshouse posts a visible request before every call and leaves automatically if anyone declines. No silent add, no surprise appearance mid-meeting.</p>
+      </div>
+      <div class="feat-card">
+        <span class="feat-num mono">02</span>
+        <h3>Transcripts &amp; playback</h3>
+        <p>Speaker-labeled transcripts and timestamped playback, so you can jump straight to the moment a decision was made.</p>
+      </div>
+      <div class="feat-card">
+        <span class="feat-num mono">03</span>
+        <h3>Action items, automatically</h3>
+        <p>Decisions, owners, and follow-ups get pulled out of the conversation without anyone tagging or typing them.</p>
+      </div>
+      <div class="feat-card">
+        <span class="feat-num mono">04</span>
+        <h3>Recipient control</h3>
+        <p>You choose exactly who gets the summary. It's never broadcast to every invitee, internal or external, by default.</p>
+      </div>
+      <div class="feat-card">
+        <span class="feat-num mono">05</span>
+        <h3>One-click erase</h3>
+        <p>Delete a meeting's recording, transcript, and summary from every connected tool in a single action — no support ticket, no waiting.</p>
+      </div>
+      <div class="feat-card">
+        <span class="feat-num mono">06</span>
+        <h3>One search, every channel</h3>
+        <p>Meetings, email threads, and Slack messages — searchable from one place, so you stop digging through three apps for the same answer.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">How it works</div>
+      <h2>Three steps. Consent at every one.</h2>
+    </div>
+    <div class="steps reveal">
+      <div class="step">
+        <span class="tag mono">STEP · 01</span>
+        <h3>Connect your calendar</h3>
+        <p>Link Google or Outlook calendar, plus Slack and email if you want them included. Takes about two minutes.</p>
+      </div>
+      <div class="step">
+        <span class="tag mono">STEP · 02</span>
+        <h3>Glasshouse asks first</h3>
+        <p>Before any meeting, everyone on the call sees a request to record. It only starts once someone says yes.</p>
+      </div>
+      <div class="step">
+        <span class="tag mono">STEP · 03</span>
+        <h3>Get a clean summary</h3>
+        <p>A transcript, summary, and action list land wherever you work — sent only to the people you choose.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="compare" class="alt">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Why Glasshouse</div>
+      <h2>Most meeting AI is built to be invisible. We built ours to be accountable.</h2>
+      <p>The most common complaint about AI meeting bots isn't accuracy — it's that they show up uninvited and are hard to fully remove. Here's what changes with Glasshouse.</p>
+    </div>
+    <div class="compare reveal">
+      <div class="head">Behavior</div>
+      <div class="head">Typical meeting bot</div>
+      <div class="head glasshouse-col">Glasshouse</div>
+
+      <div class="row-label">Joining a call</div>
+      <div class="no">Auto-joins via calendar sync</div>
+      <div class="glasshouse-col yes">Asks the room first, every time</div>
+
+      <div class="row-label">Who gets the summary</div>
+      <div class="no">Sent to every invitee by default</div>
+      <div class="glasshouse-col yes">You choose the recipients</div>
+
+      <div class="row-label">Deleting your data</div>
+      <div class="no">Support ticket, days to resolve</div>
+      <div class="glasshouse-col yes">One click, immediate</div>
+
+      <div class="row-label">Removing the integration</div>
+      <div class="no">Can keep appearing after disconnect</div>
+      <div class="glasshouse-col yes">Fully stops the moment you disconnect</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Early feedback</div>
+      <h2>What teams notice first</h2>
+    </div>
+    <div class="quotes reveal">
+      <div class="quote-card">
+        <p>"The first meeting it asked to join, I actually noticed it happening. That alone made the rest of the team comfortable turning it on everywhere."</p>
+        <div class="quote-who">
+          <div class="av"></div>
+          <div><span class="name">Head of People Ops</span><span class="role">Series B, 80-person team</span></div>
+        </div>
+      </div>
+      <div class="quote-card">
+        <p>"We tried a couple of the bigger names first and pulled back after they kept appearing on calls nobody had approved. Glasshouse was the first one legal actually signed off on."</p>
+        <div class="quote-who">
+          <div class="av"></div>
+          <div><span class="name">Director of Operations</span><span class="role">Mid-market fintech</span></div>
+        </div>
+      </div>
+      <div class="quote-card">
+        <p>"Being able to erase a call's data in one click, instead of filing a ticket and waiting, is the reason we could roll this out past one team."</p>
+        <div class="quote-who">
+          <div class="av"></div>
+          <div><span class="name">IT Security Lead</span><span class="role">Healthcare services company</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pricing" class="alt">
+  <div class="wrap">
+    <div class="section-head reveal">
+      <div class="eyebrow">Pricing</div>
+      <h2>Straightforward plans, no compliance paywall.</h2>
+    </div>
+    <p class="price-note reveal">Illustrative pricing for this launch — final numbers confirmed at signup.</p>
+    <div class="price-grid reveal">
+      <div class="price-card">
+        <span class="price-plan mono">Free</span>
+        <div class="price-amt">$0<span>/user/mo</span></div>
+        <p class="price-desc">For trying Glasshouse on a few meetings a week.</p>
+        <ul class="price-list">
+          <li>5 meetings recorded / month</li>
+          <li>Transcripts &amp; summaries</li>
+          <li>Ask-first joining</li>
+          <li>1 calendar connection</li>
+        </ul>
+        <a class="btn btn-ghost" href="#contact">Start free</a>
+      </div>
+      <div class="price-card featured">
+        <span class="price-plan mono">Team</span>
+        <div class="price-amt">$15<span class="ink-soft-txt">/user/mo</span></div>
+        <p class="price-desc ink-soft-txt">For teams that live in meetings and want one search layer.</p>
+        <ul class="price-list">
+          <li>Unlimited meetings</li>
+          <li>Playback &amp; highlights</li>
+          <li>Slack &amp; email search</li>
+          <li>Recipient controls</li>
+        </ul>
+        <a class="btn btn-amber" href="#contact">Start Team trial</a>
+      </div>
+      <div class="price-card">
+        <span class="price-plan mono">Business</span>
+        <div class="price-amt">$25<span>/user/mo</span></div>
+        <p class="price-desc">For regulated teams needing formal compliance controls.</p>
+        <ul class="price-list">
+          <li>Everything in Team</li>
+          <li>SOC 2 &amp; HIPAA options</li>
+          <li>Admin-level consent policy</li>
+          <li>Priority support</li>
+        </ul>
+        <a class="btn btn-ghost" href="#contact">Talk to sales</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="wrap">
+    <div class="contact-panel reveal">
+      <div class="contact-copy">
+        <div class="eyebrow">Get started</div>
+        <h2>See Glasshouse on your next meeting.</h2>
+        <p>Tell us a bit about your team. We'll set you up on the plan that fits and walk you through the consent flow live.</p>
+        <div class="mono-list">
+          <div><span>Response time</span> — usually same business day</div>
+          <div><span>Setup time</span> — under 10 minutes</div>
+          <div><span>Contract</span> — none required for Free or Team</div>
+        </div>
+      </div>
+      <form id="signupForm">
+        <div class="form-grid">
+          <div>
+            <label for="name">Full name</label>
+            <input type="text" id="name" required placeholder="Jordan Lee">
+          </div>
+          <div>
+            <label for="email">Work email</label>
+            <input type="email" id="email" required placeholder="jordan@company.com">
+          </div>
+          <div>
+            <label for="company">Company</label>
+            <input type="text" id="company" placeholder="Company name">
+          </div>
+          <div>
+            <label for="size">Team size</label>
+            <select id="size">
+              <option>1–10</option>
+              <option>11–50</option>
+              <option>51–200</option>
+              <option>200+</option>
+            </select>
+          </div>
+          <div class="full">
+            <label for="message">What are you hoping to solve? (optional)</label>
+            <textarea id="message" placeholder="e.g. we need meeting notes without a bot no one approved"></textarea>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary form-submit">Request access</button>
+        <p class="form-status" id="formStatus">Thanks — check your inbox for next steps.</p>
+      </form>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-top">
+      <div>
+        <div class="logo"><span class="logo-mark"></span>Glasshouse</div>
+        <p style="margin-top:14px; max-width:280px; font-size:14px; color:#B9C6B6;">AI meeting, email, and Slack notes — built to ask before it listens.</p>
+      </div>
+      <div class="foot-cols">
+        <div class="foot-col">
+          <h4>Product</h4>
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#pricing">Pricing</a>
+        </div>
+        <div class="foot-col">
+          <h4>Company</h4>
+          <a href="#compare">Why Glasshouse</a>
+          <a href="#contact">Contact</a>
+        </div>
+        <div class="foot-col">
+          <h4>Trust</h4>
+          <a href="#">Security</a>
+          <a href="#">Privacy policy</a>
+        </div>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 Glasshouse. Concept landing page — built as a product design exercise.</span>
+      <span class="mono">made with consent, always</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+  // Reveal on scroll
+  const revealEls = document.querySelectorAll('.reveal');
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.classList.add('in');
+        io.unobserve(e.target);
+      }
+    });
+  }, { threshold: 0.15 });
+  revealEls.forEach(el => io.observe(el));
+
+  // Mock form (no backend — front-end only demo)
+  const form = document.getElementById('signupForm');
+  const status = document.getElementById('formStatus');
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    status.style.display = 'block';
+    form.querySelector('button[type="submit"]').textContent = 'Request sent';
+    form.querySelector('button[type="submit"]').disabled = true;
+  });
+</script>
+
+</body>
+</html>
